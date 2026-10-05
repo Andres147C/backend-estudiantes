@@ -1,19 +1,23 @@
 # backend-estudiantes
 
-API para registrar y administrar estudiantes (usuarios) sobre la **misma
-base de datos `guanabana3`** que usa `backend-login`. No tiene login propio:
-valida los tokens que emite `backend-login`.
+API de **administración del acceso**: usuarios, roles, carreras, catálogo de
+permisos y delegación de permisos, sobre la **misma base de datos
+`guanabana3`** que usa `backend-login`.
 
-## Por qué comparte sesión con backend-login
+## Reparto con backend-login
 
-- Usa la **misma tabla `usuarios`** — un estudiante registrado aquí puede
-  iniciar sesión normalmente en `frontend-login`.
-- Usa la **misma tabla `token_session`** — si el usuario cierra sesión (o
-  su sesión expira) en `frontend-login`, este backend también deja de
-  aceptar ese token, porque `JwtGuard` la consulta en cada petición.
-- Usa el **mismo `JWT_SECRET`** — así puede verificar la firma de los
-  tokens que emitió `backend-login`, sin tener que volver a autenticar
-  al usuario.
+- **backend-login** (servicio de autenticación compartido) se encarga de todo
+  lo relacionado con la sesión: inicio de sesión, tokens JWT, sesiones web y
+  móvil, recuperación y cambio de contraseña y cierre de sesión.
+- **backend-estudiantes** (este proyecto) no verifica tokens por su cuenta:
+  `SesionGuard` reenvía el token de cada petición a `GET /auth/me` de
+  backend-login y usa el perfil que devuelve (rol, estado y si debe cambiar
+  la contraseña, siempre leídos de la base). Por eso **no necesita el
+  `JWT_SECRET`**, solo la URL de backend-login (`AUTH_URL`).
+- Usa la **misma tabla `usuarios`**: un usuario registrado aquí puede iniciar
+  sesión normalmente en `frontend-login`.
+- Al desactivar a un usuario o cambiar su rol, cierra sus sesiones en
+  `token_session` para que el cambio aplique de inmediato en todo el sistema.
 
 ## Instalación
 
@@ -23,8 +27,8 @@ cp .env.example .env
 ```
 
 En `.env`, completa los mismos datos de conexión a PostgreSQL que usa
-`backend-login`, **y copia exactamente el mismo `JWT_SECRET`** que tiene
-`backend-login/.env`.
+`backend-login` y la URL de backend-login en `AUTH_URL`
+(por defecto `http://localhost:3001`). backend-login debe estar corriendo.
 
 ```bash
 yarn start:dev
@@ -34,12 +38,13 @@ Corre por defecto en `http://localhost:3003`.
 
 ## Endpoints
 
-### Sesión compartida (solo requieren token válido, sin rol específico)
+### Sesión (solo requiere token válido, sin rol específico)
 
 | Método | Ruta          | Descripción                                             |
 |--------|---------------|-----------------------------------------------------------|
-| GET    | `/auth/me`    | Perfil codificado en el token (usado por el sidebar anclado) |
-| POST   | `/auth/logout`| Cierra la sesión (borra la fila en `token_session`, misma tabla que usa `backend-login`) |
+| GET    | `/auth/me`    | Perfil del usuario de la sesión, validado con backend-login |
+
+El cierre de sesión lo hace backend-login (`POST /auth/logout`).
 
 ### Estudiantes (requieren rol `ADMINISTRADOR`)
 

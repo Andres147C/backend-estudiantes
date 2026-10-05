@@ -13,11 +13,10 @@ import { Rol } from '../roles/entities/rol.entity';
 import { Carrera } from '../carreras/entities/carrera.entity';
 import { Permiso } from '../permisos/entities/permiso.entity';
 import { UsuarioPermiso } from '../permisos/entities/usuario-permiso.entity';
-import { TokenSession } from '../auth/entities/token-session.entity';
 import { Role } from '../../common/enums/roles.enum';
 import { CrearEstudianteDto, ActualizarEstudianteDto } from './dto/estudiante.dto';
 
-/** Usuario autenticado que hace la petición (viene del JWT). */
+/** Usuario autenticado que hace la petición (validado por backend-login). */
 export interface Actor {
   sub: number;
   rol: string;
@@ -51,8 +50,6 @@ export class EstudiantesService {
     private permisoRepository: Repository<Permiso>,
     @InjectRepository(UsuarioPermiso)
     private usuarioPermisoRepository: Repository<UsuarioPermiso>,
-    @InjectRepository(TokenSession)
-    private tokenRepository: Repository<TokenSession>,
     private dataSource: DataSource,
   ) {}
 
@@ -143,6 +140,15 @@ export class EstudiantesService {
     if (huerfanas.length) {
       await this.usuarioPermisoRepository.delete({ id: In(huerfanas.map((d) => d.id)) });
     }
+  }
+
+  /**
+   * Cierra todas las sesiones del usuario en token_session (tabla del
+   * servicio de autenticación compartido), para que el cambio aplique de
+   * inmediato en todos los módulos del sistema.
+   */
+  private async cerrarSesiones(usuarioId: number) {
+    await this.dataSource.query('DELETE FROM "token_session" WHERE "usuario_id" = $1', [usuarioId]);
   }
 
   private aSalida(usuario: Usuario) {
@@ -287,7 +293,7 @@ export class EstudiantesService {
       await this.limpiarDelegaciones(usuario.id);
       // Sus tokens llevan el rol anterior: se cierran sus sesiones para que
       // ningún backend del proyecto siga usando ese rol.
-      await this.tokenRepository.delete({ usuario: { id: usuario.id } });
+      await this.cerrarSesiones(usuario.id);
     }
     return this.aSalida(usuario);
   }
@@ -310,9 +316,8 @@ export class EstudiantesService {
     // bloqueada por intentos fallidos (sí).
     usuario.intentos_fallidos = 0;
     if (!activo) {
-      // Al desactivar, se cierra cualquier sesión activa (misma tabla
-      // que usa backend-login, así que el efecto es inmediato ahí también).
-      await this.tokenRepository.delete({ usuario: { id: usuario.id } });
+      // Al desactivar, se cierra cualquier sesión activa.
+      await this.cerrarSesiones(usuario.id);
     }
     await this.usuarioRepository.save(usuario);
     return this.aSalida(usuario);
