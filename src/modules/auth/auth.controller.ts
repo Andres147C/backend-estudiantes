@@ -26,8 +26,7 @@ export class AuthController {
   @UseGuards(JwtGuard)
   @Get('me')
   perfil(@Req() req: RequestConUsuario) {
-    // Los datos ya vienen validados en el propio token emitido por
-    // backend-login; no hace falta consultar la BD.
+    // JwtGuard ya cargó los datos actuales del usuario desde la base.
     return req.user;
   }
 

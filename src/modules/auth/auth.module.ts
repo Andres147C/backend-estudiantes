@@ -18,7 +18,7 @@ import { TokenSession } from './entities/token-session.entity';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         // Solo se usa para VERIFICAR firmas; este proyecto no emite tokens.
-        secret: configService.get<string>('JWT_SECRET'),
+        secret: configService.getOrThrow<string>('JWT_SECRET'),
       }),
     }),
   ],

@@ -188,10 +188,12 @@ export class EstudiantesService {
       ? {}
       : { rol: { nombre_rol: Role.ESTUDIANTE } };
 
-    const where = busqueda
+    // % y _ son comodines de LIKE: se escapan para buscarlos literalmente.
+    const patron = busqueda?.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+    const where = patron
       ? (['nombres', 'apellidos', 'cedula', 'correo'] as const).map((campo) => ({
           ...base,
-          [campo]: ILike(`%${busqueda}%`),
+          [campo]: ILike(`%${patron}%`),
         }))
       : base;
 
@@ -279,9 +281,14 @@ export class EstudiantesService {
     if (dto.telefono !== undefined) usuario.telefono = dto.telefono as string;
 
     await this.usuarioRepository.save(usuario);
-    // Si dejó de ser docente, sus estudiantes pierden lo que él les delegó
-    // y que ya no tiene.
-    if (rolCambio) await this.limpiarDelegaciones(usuario.id);
+    if (rolCambio) {
+      // Si dejó de ser docente, sus estudiantes pierden lo que él les delegó
+      // y que ya no tiene.
+      await this.limpiarDelegaciones(usuario.id);
+      // Sus tokens llevan el rol anterior: se cierran sus sesiones para que
+      // ningún backend del proyecto siga usando ese rol.
+      await this.tokenRepository.delete({ usuario: { id: usuario.id } });
+    }
     return this.aSalida(usuario);
   }
 
@@ -297,10 +304,12 @@ export class EstudiantesService {
     }
 
     usuario.activo = activo;
-    if (activo) {
-      // Reactivar también desbloquea a quien llegó al límite de intentos.
-      usuario.intentos_fallidos = 0;
-    } else {
+    // Reactivar desbloquea a quien llegó al límite de intentos. Al desactivar
+    // también se pone en 0: así backend-login distingue una cuenta desactivada
+    // por un administrador (no se reactiva recuperando la contraseña) de una
+    // bloqueada por intentos fallidos (sí).
+    usuario.intentos_fallidos = 0;
+    if (!activo) {
       // Al desactivar, se cierra cualquier sesión activa (misma tabla
       // que usa backend-login, así que el efecto es inmediato ahí también).
       await this.tokenRepository.delete({ usuario: { id: usuario.id } });
@@ -369,10 +378,14 @@ export class EstudiantesService {
     // Lo que ya tiene por su rol o su carrera no hace falta delegarlo.
     const base = new Set(efectivos.filter((p) => p.origen !== 'DELEGADO').map((p) => p.codigo));
     const yaDelegados = new Set(actuales.map((d) => d.permiso.codigo));
-    const deseados = new Set(codigos.filter((c) => !base.has(c)));
+    const pedidos = new Set(codigos);
 
-    const aOtorgar = [...deseados].filter((c) => !yaDelegados.has(c));
-    const aQuitar = actuales.filter((d) => !deseados.has(d.permiso.codigo));
+    // Solo se otorga lo que falta y no viene ya por rol/carrera; solo se quita
+    // lo que se desmarcó. Una delegación que coincide con un permiso base se
+    // conserva si viene en la lista (antes se intentaba quitar y, si la había
+    // otorgado otra persona, bloqueaba cualquier cambio de permisos).
+    const aOtorgar = [...pedidos].filter((c) => !base.has(c) && !yaDelegados.has(c));
+    const aQuitar = actuales.filter((d) => !pedidos.has(d.permiso.codigo));
 
     for (const codigo of aOtorgar) {
       if (!asignables.has(codigo)) {
