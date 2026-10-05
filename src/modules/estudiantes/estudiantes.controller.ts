@@ -19,7 +19,7 @@ import {
   CambiarEstadoDto,
   AsignarPermisosDto,
 } from './dto/estudiante.dto';
-import { JwtGuard } from '../auth/guards/jwt.guard';
+import { SesionGuard } from '../auth/guards/sesion.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { Role } from '../../common/enums/roles.enum';
@@ -28,7 +28,7 @@ type RequestConActor = Request & { user: Actor };
 
 // Administradores y docentes. Lo que cada uno puede hacer (qué roles crea,
 // qué permisos delega) lo decide EstudiantesService.
-@UseGuards(JwtGuard, RolesGuard)
+@UseGuards(SesionGuard, RolesGuard)
 @Roles(Role.ADMINISTRADOR, Role.DOCENTE)
 @Controller('estudiantes')
 export class EstudiantesController {
