@@ -28,6 +28,7 @@ export class JwtGuard extends AuthGuard('jwt') {
 
     const sesion = await this.tokenRepository.findOne({
       where: { token_string: token },
+      relations: ['usuario', 'usuario.rol'],
     });
     if (!sesion) {
       throw new UnauthorizedException('Sesión cerrada, inicia sesión nuevamente');
@@ -35,6 +36,23 @@ export class JwtGuard extends AuthGuard('jwt') {
     if (sesion.fecha_expiracion < new Date()) {
       throw new UnauthorizedException('Sesión expirada, inicia sesión nuevamente');
     }
+    if (!sesion.usuario?.activo) {
+      throw new UnauthorizedException('Cuenta desactivada');
+    }
+
+    // El rol y los datos se toman de la base, no del token: si un
+    // administrador cambia el rol de alguien, el cambio aplica de inmediato.
+    const { usuario } = sesion;
+    request.user = {
+      ...request.user,
+      sub: usuario.id,
+      cedula: usuario.cedula,
+      correo: usuario.correo,
+      nombres: usuario.nombres,
+      apellidos: usuario.apellidos,
+      rol: usuario.rol?.nombre_rol,
+      debeCambiarClave: usuario.debeCambiarClave,
+    };
 
     return true;
   }

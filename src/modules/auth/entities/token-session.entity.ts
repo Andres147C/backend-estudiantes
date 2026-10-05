@@ -23,9 +23,9 @@ export class TokenSession {
   @Column({ length: 512 })
   token_string: string;
 
-  @Column()
+  @Column({ type: 'timestamptz' })
   fecha_expiracion: Date;
 
-  @CreateDateColumn({ name: 'creado_at' })
+  @CreateDateColumn({ name: 'creado_at', type: 'timestamptz' })
   creado_at: Date;
 }

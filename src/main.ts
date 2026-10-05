@@ -8,7 +8,9 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.set('trust proxy', true);
+  // Solo activar si el backend está detrás de un proxy/balanceador (ej. Nginx);
+  // si no, un cliente podría falsear X-Forwarded-For y saltarse el rate limit.
+  if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
   app.use(helmet());
 
   const frontendEstudiantesUrl =
