@@ -16,6 +16,8 @@ export interface UsuarioSesion {
   apellidos: string;
   rol: string;
   debeCambiarClave: boolean;
+  /** Códigos de permiso efectivos (rol + carrera + delegados), leídos de la base. */
+  permisos: string[];
 }
 
 interface PerfilAuth {
@@ -26,6 +28,7 @@ interface PerfilAuth {
   apellidos: string;
   rol: string;
   debe_cambiar_clave?: boolean;
+  permisos?: string[];
 }
 
 /**
@@ -78,6 +81,7 @@ export class SesionGuard implements CanActivate {
       apellidos: perfil.apellidos,
       rol: perfil.rol,
       debeCambiarClave: !!perfil.debe_cambiar_clave,
+      permisos: perfil.permisos ?? [],
     };
     request.user = usuario;
     return true;
