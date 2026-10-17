@@ -1,5 +1,8 @@
 -- =============================================================================
 -- Gestión agronómica (García Palma Jandry Jenner): cambios a guanabana3, versión 2
+-- Solo toca tablas del módulo (lotes, plantas, tipos_tarea, tareas) y las del
+-- control de acceso que administra este proyecto (permisos, rol_permisos).
+-- No modifica tablas de otros módulos (registros, token_session, sensores…).
 -- Solo AGREGA columnas, tablas, vistas, restricciones y datos. No borra nada del grupo.
 -- Todo va en una transacción: si algo falla, no se aplica nada.
 -- Se puede ejecutar varias veces (es idempotente).
@@ -268,21 +271,6 @@ ALTER TABLE public.tareas DROP CONSTRAINT IF EXISTS fk_tareas_planta_del_lote;
 ALTER TABLE public.tareas ADD CONSTRAINT fk_tareas_planta_del_lote
   FOREIGN KEY (planta_id, lote_id) REFERENCES public.plantas (id, lote_id);
 
--- registros: quién registró la ejecución y cuándo (las columnas genéricas no se tocan)
-ALTER TABLE public.registros
-  ADD COLUMN IF NOT EXISTS registrado_por integer REFERENCES public.usuarios(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS fecha_registro timestamptz NOT NULL DEFAULT now();
-
--- Qué significa entero_1, decimal_1, texto_1… para cada tipo de actividad
-CREATE TABLE IF NOT EXISTS public.etiquetas_registro (
-  tipo_tarea_id integer     NOT NULL REFERENCES public.tipos_tarea(id) ON DELETE CASCADE,
-  columna       varchar(20) NOT NULL CHECK (columna IN
-    ('entero_1','entero_2','entero_3','decimal_1','decimal_2','texto_1','texto_2','fecha_1','fecha_2')),
-  etiqueta      varchar(100) NOT NULL,
-  unidad        varchar(20),
-  PRIMARY KEY (tipo_tarea_id, columna)
-);
-
 -- -----------------------------------------------------------------------------
 -- 7. Insumos: lo planificado va en la planificación y lo gastado, en cada tarea
 -- -----------------------------------------------------------------------------
@@ -417,10 +405,5 @@ SELECT r.id, p.id FROM public.roles r, public.permisos p
  WHERE r.nombre_rol = 'DOCENTE'
    AND p.codigo IN ('AGRO_INSUMOS', 'AGRO_CURSOS', 'AGRO_RECOMENDACIONES', 'AGRO_DASHBOARD')
 ON CONFLICT DO NOTHING;
-
--- -----------------------------------------------------------------------------
--- 10. Sesiones: el token puede superar 512 caracteres con correos o nombres largos
--- -----------------------------------------------------------------------------
-ALTER TABLE public.token_session ALTER COLUMN token_string TYPE text;
 
 COMMIT;
