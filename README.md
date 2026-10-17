@@ -1,8 +1,8 @@
 # backend-estudiantes
 
-API de **administración del acceso** (usuarios, roles, carreras, catálogo de
-permisos y delegación de permisos) y del módulo de **gestión agronómica**,
-sobre la **misma base de datos `guanabana3`** que usa `backend-login`.
+API de **administración del acceso**: usuarios, roles, carreras, catálogo de
+permisos y delegación de permisos, sobre la **misma base de datos
+`guanabana3`** que usa `backend-login`.
 
 ## Reparto con backend-login
 
@@ -35,14 +35,6 @@ yarn start:dev
 ```
 
 Corre por defecto en `http://localhost:3003`.
-
-Para el módulo de gestión agronómica, ejecuta una vez en la base (después de
-las migraciones del grupo) el script `sql/gestion_agronomica.sql`. Solo agrega
-columnas, tablas, vistas y permisos; se puede ejecutar varias veces.
-
-```bash
-psql -U postgres -d guanabana3 -f sql/gestion_agronomica.sql
-```
 
 ## Endpoints
 
@@ -88,29 +80,3 @@ marca al usuario con `debe_cambiar_clave = true`. La primera vez que ese
 estudiante inicie sesión en `frontend-login`, el sistema lo redirige
 automáticamente a `/primer-ingreso` para que la cambie (ese flujo ya
 existe en `backend-login`/`frontend-login`, no hay que tocar nada ahí).
-
-### Gestión agronómica (`/agronomia`, por permiso)
-
-Los permisos se leen de `GET /auth/me` en cada petición (`PermisosGuard`).
-
-| Método | Ruta | Permiso | Descripción |
-|--------|------|---------|-------------|
-| GET | `/agronomia/panel` | `AGRO_DASHBOARD` | Indicadores, alertas (`v_alertas_agro`), agenda, lotes y carga de la semana |
-| GET | `/agronomia/catalogos` | cualquier `AGRO_*` | Tipos de actividad, lotes, insumos y cursos del usuario |
-| GET | `/agronomia/estudiantes` | `AGRO_ACTIVIDADES` o `AGRO_CURSOS` | Estudiantes activos (`?busqueda=&carrera_id=&curso_id=`) |
-| GET/POST/PUT | `/agronomia/lotes[/:id]` | `AGRO_LOTES` | Lotes con etapa, árboles y edad (fecha o edad estimada); `GET /:id` trae su resumen |
-| GET | `/agronomia/planificaciones?desde=&hasta=` | `AGRO_ACTIVIDADES` | Actividades del calendario con insumos y asignados |
-| POST | `/agronomia/planificaciones` | `AGRO_ACTIVIDADES` | Crea la actividad (o la serie si se repite) y una tarea por estudiante |
-| PUT | `/agronomia/planificaciones/:id` | `AGRO_ACTIVIDADES` | Cambia fecha, horas, título, indicaciones o insumos (mueve las tareas pendientes) |
-| PUT | `/agronomia/planificaciones/:id/asignaciones` | `AGRO_ACTIVIDADES` | Reemplaza los estudiantes (no quita a quien ya empezó) |
-| PATCH | `/agronomia/planificaciones/:id/cancelar?serie=` | `AGRO_ACTIVIDADES` | Cancela la actividad (y las siguientes de la serie) |
-| GET | `/agronomia/planificaciones/sugerencias?desde=&hasta=` | `AGRO_ACTIVIDADES` | Recomendaciones que aplican a cada lote por edad y mes |
-| POST | `/agronomia/planificaciones/sugerencias/descartar` | `AGRO_ACTIVIDADES` | Descarta una sugerencia por ese mes |
-| GET/POST/PUT | `/agronomia/insumos[/:id]` | `AGRO_INSUMOS` | Catálogo y stock |
-| GET/POST | `/agronomia/insumos/:id/movimientos` | `AGRO_INSUMOS` | Historial; entrada o ajuste por conteo |
-| GET/POST/PUT | `/agronomia/cursos[/:id]` | `AGRO_CURSOS` | Cursos del docente (el administrador ve todos) |
-| GET/PUT | `/agronomia/cursos/:id/estudiantes` | `AGRO_CURSOS` | Inscritos (solo estudiantes activos de la carrera del curso) |
-| GET/POST/PUT | `/agronomia/recomendaciones[/:id]` | `AGRO_RECOMENDACIONES` | Reglas de recomendación |
-| GET | `/agronomia/mis-tareas` | sesión | Tareas del usuario (también para la app móvil) |
-| PATCH | `/agronomia/tareas/:id/estado` | dueño de la tarea o `AGRO_ACTIVIDADES` | PENDIENTE → EN_PROCESO → FINALIZADA |
-| POST | `/agronomia/tareas/:id/insumos` | dueño de la tarea o `AGRO_ACTIVIDADES` | Registra lo gastado y descuenta el stock |

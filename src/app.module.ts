@@ -4,7 +4,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { EstudiantesModule } from './modules/estudiantes/estudiantes.module';
-import { AgronomiaModule } from './modules/agronomia/agronomia.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -32,7 +31,6 @@ import { AppService } from './app.service';
     }),
 
     EstudiantesModule,
-    AgronomiaModule,
   ],
   providers: [
     AppService,
