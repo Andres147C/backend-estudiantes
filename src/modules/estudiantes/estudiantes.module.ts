@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EstudiantesController } from './estudiantes.controller';
 import { EstudiantesService } from './estudiantes.service';
+import { ImportacionService } from './importacion.service';
 import { Usuario } from '../usuarios/entities/usuario.entity';
 import { Rol } from '../roles/entities/rol.entity';
 import { Carrera } from '../carreras/entities/carrera.entity';
@@ -15,6 +16,6 @@ import { AuthModule } from '../auth/auth.module';
     AuthModule,
   ],
   controllers: [EstudiantesController],
-  providers: [EstudiantesService],
+  providers: [EstudiantesService, ImportacionService],
 })
 export class EstudiantesModule {}
