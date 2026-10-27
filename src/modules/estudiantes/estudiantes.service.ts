@@ -14,6 +14,7 @@ import { Carrera } from '../carreras/entities/carrera.entity';
 import { Permiso } from '../permisos/entities/permiso.entity';
 import { UsuarioPermiso } from '../permisos/entities/usuario-permiso.entity';
 import { Role } from '../../common/enums/roles.enum';
+import { errorCorreoInstitucional } from '../../common/validators/correo-institucional';
 import { CrearEstudianteDto, ActualizarEstudianteDto } from './dto/estudiante.dto';
 
 /** Usuario autenticado que hace la petición (validado por backend-login). */
@@ -216,6 +217,9 @@ export class EstudiantesService {
   async crear(actor: Actor, dto: CrearEstudianteDto) {
     const { rol, carrera } = await this.resolverRolYCarrera(actor, dto.rol_id, dto.carrera_id);
 
+    const errorCorreo = errorCorreoInstitucional(dto.correo, rol.nombre_rol, dto.cedula);
+    if (errorCorreo) throw new BadRequestException(errorCorreo);
+
     if (await this.usuarioRepository.exists({ where: { cedula: dto.cedula } })) {
       throw new ConflictException('Ya existe un usuario con esa cédula');
     }
@@ -248,6 +252,8 @@ export class EstudiantesService {
   async actualizar(actor: Actor, id: number, dto: ActualizarEstudianteDto) {
     const usuario = await this.buscarUsuario(id);
     this.asegurarGestionable(actor, usuario);
+    const correoAntes = usuario.correo;
+    const cedulaAntes = usuario.cedula;
 
     let rolCambio = false;
     if (dto.rol_id !== undefined || dto.carrera_id !== undefined) {
@@ -285,6 +291,13 @@ export class EstudiantesService {
     if (dto.nombres) usuario.nombres = dto.nombres;
     if (dto.apellidos) usuario.apellidos = dto.apellidos;
     if (dto.telefono !== undefined) usuario.telefono = dto.telefono as string;
+
+    // El correo institucional se exige solo si cambia el correo, la cédula o
+    // el rol: así se puede editar a usuarios antiguos con otro correo.
+    if (rolCambio || usuario.correo !== correoAntes || usuario.cedula !== cedulaAntes) {
+      const errorCorreo = errorCorreoInstitucional(usuario.correo, usuario.rol.nombre_rol, usuario.cedula);
+      if (errorCorreo) throw new BadRequestException(errorCorreo);
+    }
 
     await this.usuarioRepository.save(usuario);
     if (rolCambio) {

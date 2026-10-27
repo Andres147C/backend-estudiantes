@@ -14,6 +14,7 @@ import { Rol } from '../roles/entities/rol.entity';
 import { Carrera } from '../carreras/entities/carrera.entity';
 import { Role } from '../../common/enums/roles.enum';
 import { CrearEstudianteDto } from './dto/estudiante.dto';
+import { errorCorreoInstitucional } from '../../common/validators/correo-institucional';
 import type { Actor } from './estudiantes.service';
 
 /** Máximo de estudiantes por archivo (el hash de cada contraseña tarda ~70 ms). */
@@ -61,8 +62,8 @@ const COLUMNAS = [
     titulo: 'Correo',
     obligatoria: true,
     regla:
-      'Correo electrónico válido (máximo 150 caracteres). Es con el que inicia sesión. No puede repetirse en el archivo ni pertenecer a otro usuario.',
-    ejemplo: 'ana.anchundia@live.uleam.edu.ec',
+      'Correo institucional del estudiante: e + su cédula @live.uleam.edu.ec. Es con el que inicia sesión. No puede repetirse en el archivo ni pertenecer a otro usuario.',
+    ejemplo: 'e1300011119@live.uleam.edu.ec',
     ancho: 34,
   },
   {
@@ -366,6 +367,9 @@ export class ImportacionService {
       dto?: CrearEstudianteDto;
       carreraId?: number;
     })[] = [];
+    // El formato institucional se revisa al final: a quien ya está registrado
+    // con la misma cédula y correo (aunque sea un correo antiguo) se le omite.
+    const correoNoInstitucional = new Map<number, string>();
     for (const leida of leidas) {
       const errores: string[] = [];
       const carrera = carreraPorTexto.get(normalizar(leida.carrera));
@@ -384,7 +388,9 @@ export class ImportacionService {
         rol_id: rol.id,
         carrera_id: carrera?.id,
       });
+      const fallidos = new Set<string>();
       for (const e of await validate(dto)) {
+        fallidos.add(e.property);
         const titulo =
           COLUMNAS.find((c) => c.clave === e.property)?.titulo ?? e.property;
         const vacio = !leida[e.property as Clave];
@@ -393,6 +399,14 @@ export class ImportacionService {
             ? (FALTA[e.property] ?? `Falta ${titulo}`)
             : Object.values(e.constraints ?? {})[0],
         );
+      }
+      if (dto.correo && !fallidos.has('correo')) {
+        const errorCorreo = errorCorreoInstitucional(
+          dto.correo,
+          Role.ESTUDIANTE,
+          fallidos.has('cedula') ? null : dto.cedula,
+        );
+        if (errorCorreo) correoNoInstitucional.set(leida.fila, errorCorreo);
       }
       // Los datos ya limpios (correo en minúsculas, espacios recortados).
       filas.push({
@@ -456,6 +470,12 @@ export class ImportacionService {
       if (conCedula)
         f.errores.push('Ya existe un usuario con esa cédula y otro correo');
       if (conCorreo) f.errores.push('Ese correo ya pertenece a otro usuario');
+    }
+    for (const f of filas) {
+      const error = correoNoInstitucional.get(f.fila);
+      if (!error || f.estado === 'YA_REGISTRADO') continue;
+      f.estado = 'ERROR';
+      f.errores.push(error);
     }
 
     const contar = (e: EstadoFila) =>
