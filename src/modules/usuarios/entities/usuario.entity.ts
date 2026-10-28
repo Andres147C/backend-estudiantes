@@ -56,4 +56,9 @@ export class Usuario {
 
   @Column({ name: 'debe_cambiar_clave', default: false })
   debeCambiarClave: boolean;
+
+  // Lo marca backend-login cuando el usuario prueba que el correo es suyo
+  // (código del primer ingreso o recuperación). NULL = sin verificar.
+  @Column({ name: 'correo_verificado_at', type: 'timestamptz', nullable: true })
+  correoVerificadoAt: Date | null;
 }

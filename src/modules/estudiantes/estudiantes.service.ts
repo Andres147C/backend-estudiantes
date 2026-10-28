@@ -161,6 +161,7 @@ export class EstudiantesService {
       telefono: usuario.telefono,
       correo: usuario.correo,
       activo: usuario.activo,
+      correo_verificado: !!usuario.correoVerificadoAt,
       rol: usuario.rol ? { id: usuario.rol.id, nombre_rol: usuario.rol.nombre_rol } : null,
       carrera: usuario.carrera
         ? { id: usuario.carrera.id, codigo: usuario.carrera.codigo, nombre: usuario.carrera.nombre }
@@ -286,6 +287,8 @@ export class EstudiantesService {
         throw new ConflictException('Ya existe un usuario con ese correo');
       }
       usuario.correo = dto.correo;
+      // El correo nuevo todavía no está comprobado.
+      usuario.correoVerificadoAt = null;
     }
 
     if (dto.nombres) usuario.nombres = dto.nombres;
