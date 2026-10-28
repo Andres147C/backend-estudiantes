@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -9,10 +10,15 @@ import {
   Put,
   Query,
   Req,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request, Response } from 'express';
 import { EstudiantesService, Actor } from './estudiantes.service';
+import { ImportacionService, MAX_BYTES } from './importacion.service';
 import {
   CrearEstudianteDto,
   ActualizarEstudianteDto,
@@ -32,12 +38,67 @@ type RequestConActor = Request & { user: Actor };
 @Roles(Role.ADMINISTRADOR, Role.DOCENTE)
 @Controller('estudiantes')
 export class EstudiantesController {
-  constructor(private readonly estudiantesService: EstudiantesService) {}
+  constructor(
+    private readonly estudiantesService: EstudiantesService,
+    private readonly importacionService: ImportacionService,
+  ) {}
 
   /** Roles que el usuario puede asignar, carreras, catálogo de permisos y sus propios permisos. */
   @Get('catalogos')
   catalogos(@Req() req: RequestConActor) {
     return this.estudiantesService.catalogos(req.user);
+  }
+
+  // --- Importación masiva desde Excel (antes de las rutas con :id) ---
+
+  /** Plantilla .xlsx con la hoja para llenar y las instrucciones (la rúbrica). */
+  @Get('importar/plantilla')
+  async plantilla(@Res() res: Response) {
+    const archivo = await this.importacionService.plantilla();
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition':
+        'attachment; filename="plantilla-estudiantes.xlsx"',
+    });
+    res.send(archivo);
+  }
+
+  /** Revisa el archivo fila por fila sin registrar a nadie. */
+  @Post('importar/validar')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: MAX_BYTES } }),
+  )
+  validarImportacion(
+    @Req() req: RequestConActor,
+    @UploadedFile() archivo?: Express.Multer.File,
+  ) {
+    return this.importacionService.previsualizar(
+      req.user,
+      this.contenido(archivo),
+    );
+  }
+
+  /** Registra a los estudiantes nuevos del archivo (todo o nada). */
+  @Post('importar')
+  @UseInterceptors(
+    FileInterceptor('archivo', { limits: { fileSize: MAX_BYTES } }),
+  )
+  importar(
+    @Req() req: RequestConActor,
+    @UploadedFile() archivo?: Express.Multer.File,
+  ) {
+    return this.importacionService.importar(req.user, this.contenido(archivo));
+  }
+
+  private contenido(archivo?: Express.Multer.File) {
+    if (!archivo) throw new BadRequestException('Adjunta el archivo de Excel');
+    if (!/\.xlsx$/i.test(archivo.originalname)) {
+      throw new BadRequestException(
+        'El archivo debe ser un Excel .xlsx (usa la plantilla)',
+      );
+    }
+    return archivo.buffer;
   }
 
   @Get()
