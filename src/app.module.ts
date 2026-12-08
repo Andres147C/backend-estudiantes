@@ -6,6 +6,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { EstudiantesModule } from './modules/estudiantes/estudiantes.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { opcionesConexionBase } from './common/config/conexion-base';
 
 @Module({
   controllers: [AppController],
@@ -26,6 +27,7 @@ import { AppService } from './app.service';
         database: configService.get<string>('DB_NAME'),
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
         synchronize: false,
+        ...opcionesConexionBase(configService),
       }),
       inject: [ConfigService],
     }),
