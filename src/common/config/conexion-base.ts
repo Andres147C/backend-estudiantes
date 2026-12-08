@@ -5,7 +5,7 @@ import { ConfigService } from '@nestjs/config';
  * SSL y tamaño del pool de la base, leídos del .env (acuerdo del grupo para el hosting).
  *
  * - DB_SSL=true activa la conexión cifrada (la base en la nube la exige). En local: false.
- * - DB_CA_CERT (opcional): ruta al certificado CA que da el proveedor. Con él se comprueba
+ * - DB_SSL_CA (opcional; antes DB_CA_CERT): ruta al certificado CA que da el proveedor. Con él se comprueba
  *   el servidor; sin él la conexión va cifrada pero sin comprobar el certificado.
  * - DB_POOL_MAX: máximo de conexiones abiertas a la vez. En local 10; en el hosting el que
  *   le tocó a este backend (la base acepta pocas en total).
@@ -14,7 +14,7 @@ import { ConfigService } from '@nestjs/config';
  */
 export function opcionesConexionBase(config: ConfigService) {
   const conSsl = config.get<string>('DB_SSL')?.trim().toLowerCase() === 'true';
-  const ca = config.get<string>('DB_CA_CERT')?.trim();
+  const ca = (config.get<string>('DB_SSL_CA') || config.get<string>('DB_CA_CERT'))?.trim();
   const max = Number(config.get<string>('DB_POOL_MAX') ?? 10);
   const espera = Number(config.get<string>('DB_POOL_ESPERA_MS') ?? 10000);
 
